@@ -16,7 +16,9 @@ MCP server 只要处于开启状态，它的工具定义就会计入每一轮请
 - **用户手动开启的 server 不会被自动关闭**。如果它和当前对话场景不匹配，插件会注入提示，让助手在回复里问用户要不要关掉；用户确认后，助手可调用 `mcp_router_set_enabled` 工具关闭；
 - 纯问候/闲聊跳过路由模型，但手动 server 的不匹配提示仍会出现；
 - 路由模型调用失败时退回关键词候选；
-- 检测到 `mcp-servers.json` 被插件外部改动（例如你在 UI 里手动开关）时，会清空插件的 auto 归属记录，把当前开启的 server 按手动服务器处理。
+- 检测到 `mcp-servers.json` 被插件外部改动（例如你在 UI 里手动开关）时，会清空插件的 auto 归属记录，把当前开启的 server 按手动服务器处理；
+- 首次启动会自动创建 `mcp-routes.json`；发现新的非内置 MCP server 时，先用名称/启动参数生成本地兜底关键词，再后台调用配置的模型生成 10+ 个关键词和描述并原子写回（内置 server 直接用内置表，不额外烧模型调用）；
+- 你手写的 routes 条目（没有 `source: auto/heuristic` 标记）不会被自动生成覆盖。
 
 ## 安装
 
@@ -49,6 +51,8 @@ config:
   idleRounds: 5                # 自动开启的 server 连续多少轮未命中后关闭
   inactivityMs: 120000         # 空闲多少毫秒后关闭所有自动开启的 server
   routerTimeoutMs: 15000
+  autoGenerateKeywords: true   # 新 MCP 自动调用模型生成关键词
+  keywordTimeoutMs: 15000
   # 默认路径，一般不用改
   # mcpConfigPath: '~/.dsh/mcp-servers.json'
   # statePath: '~/.dsh/mcp-router-state.json'
@@ -59,7 +63,9 @@ config:
 - `maxServers`：路由模型每轮最多自动开启的 server 数。
 - `idleRounds`：按用户轮次计算的闲置关闭阈值；只影响自动开启的 server。
 - `inactivityMs`：所有已跟踪的 agent 都空闲一段时间后，关闭自动开启的 server；手动开启的 server 不受影响。
-- `routesPath`：可选的关键词表。文件不存在也能跑，此时只用内置关键词；存在时可以按 `{ "servers": [{ "serverName": "...", "description": "...", "keywords": ["..."] }] }` 或直接数组补充描述和关键词。
+- `autoGenerateKeywords`：发现新的非内置 MCP server 时，是否后台调用模型生成关键词/描述（默认 `true`）。
+- `keywordTimeoutMs`：生成关键词的模型调用超时时间。
+- `routesPath`：关键词表，首次启动若不存在会自动创建为 `{ "servers": [] }`。可以按 `{ "servers": [{ "serverName": "...", "description": "...", "keywords": ["..."] }] }` 手写条目；带 `source: auto/heuristic` 的条目由插件维护，其余条目视为手写并保留。
 - `mcp-servers.json`（`mcpConfigPath`）和 state（`statePath`）默认在 `~/.dsh/` 下。
 
 ## 内置领域
@@ -89,11 +95,15 @@ config:
 
 ## 文件
 
-- `index.mjs`：插件本体（路由、手动/自动归属、提示注入、闲置关闭、`mcp_router_set_enabled` 工具）
-- `cordis.patch.yml`：bundle 挂载补丁
-- `package.json`：包信息（bundle 声明）
-- `README.md`：本说明
+- `index.mjs`：入口，注册事件、工具与闲置计时器
+- `lib/config.mjs`：默认配置、上下文读写、原子写入、配置外部变更检测
+- `lib/text.mjs`：用户消息提取与问候判断
+- `lib/llm.mjs`：流式模型调用与 JSON 解析
+- `lib/catalog.mjs`：内置表、routes 读取、关键词预筛与 server 元数据脱敏
+- `lib/auto-routes.mjs`：routes 自动初始化 + 后台模型生成关键词
+- `lib/state.mjs`：auto/manual 状态与路由落盘
+- `cordis.patch.yml` / `package.json` / `README.md`：bundle 声明与说明
 
 ## 版本
 
-0.2.0
+0.3.0

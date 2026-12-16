@@ -8,3 +8,5 @@
         maxServers: 3
         idleRounds: 5
         inactivityMs: 120000
+        autoGenerateKeywords: true
+        keywordTimeoutMs: 15000

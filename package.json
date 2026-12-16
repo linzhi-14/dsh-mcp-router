@@ -1,8 +1,8 @@
 {
   "name": "dsh-mcp-router",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "场景化 MCP server 自动开关（按用户消息用 deepseek-flash 选相关 server，修改 mcp-servers.json enabled；闲置轮次/超时自动关闭；手动开启的不自动关闭）",
+  "description": "场景化 MCP server 自动开关（按用户消息用 deepseek-flash 选相关 server，自动初始化/生成关键词；闲置轮次/超时自动关闭；手动开启的不自动关闭）",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
