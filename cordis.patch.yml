@@ -1,0 +1,10 @@
+- insert:
+    - id: dsh-mcp-router
+      name: 'dsh-mcp-router'
+      config:
+        enabled: true
+        provider: deepseek-account
+        model: deepseek-flash
+        maxServers: 3
+        idleRounds: 5
+        inactivityMs: 120000
