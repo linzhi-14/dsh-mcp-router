@@ -79,7 +79,7 @@ config:
 - `rea`：逆向工程、反编译、反汇编、二进制/APK 分析等；
 - `frida`：Frida、动态插桩、Hook、脱壳、抓包、SSL pinning 等。
 
-新增 server 时建议在 `~/.dsh/mcp-routes.json` 里补上它的描述和关键词，否则它不会进入关键词候选。
+新增非内置 server 时插件会自动在 `~/.dsh/mcp-routes.json` 创建条目并后台生成关键词，也可以手动补充描述/关键词；手写条目（无 `source` 标记）会被保留，不会被自动生成覆盖。
 
 ## 注意事项 / 免责声明
 
@@ -102,7 +102,7 @@ config:
 - `lib/catalog.mjs`：内置表、routes 读取、关键词预筛与 server 元数据脱敏
 - `lib/auto-routes.mjs`：routes 自动初始化 + 后台模型生成关键词
 - `lib/state.mjs`：auto/manual 状态与路由落盘
-- `cordis.patch.yml` / `package.json` / `README.md`：bundle 声明与说明
+- `cordis.patch.yml` / `package.json` / `README.md`：bundle 声明与说明（源码主要函数均带中文 JSDoc 功能注释）
 
 ## 版本
 
