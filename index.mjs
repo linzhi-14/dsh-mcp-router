@@ -12,6 +12,10 @@ import { reconcileState, applyRouting, setServerEnabled } from './lib/state.mjs'
 export const name = 'dsh-mcp-router';
 export const inject = ['llm', 'tools'];
 
+/**
+ * 插件入口：初始化关键词同步器、闲置计时器与 mcp_router_set_enabled 工具，
+ * 并挂载 agent/pre-step 路由处理逻辑。
+ */
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   if (!cfg.enabled) return;
@@ -23,10 +27,15 @@ export function apply(ctx, config = {}) {
   const trackedAgents = new Map();
   let idleTimer = null;
 
+  /** 清除当前正在等待的闲置关闭定时器。 */
   function clearIdleTimer() {
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   }
 
+  /**
+   * 关闭所有由插件自动开启且当前仍启用的 MCP server，并更新 state。
+   * 用户手动开启的 server 不会被这里关闭。
+   */
   function closeAutoServers() {
     try {
       const mcpConfig = readJson(cfg.mcpConfigPath, { version: 1, servers: [] });
@@ -53,6 +62,7 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  /** 启动或重置闲置关闭定时器；若有 agent 正在运行则顺延，避免打断任务。 */
   function armIdleTimer() {
     clearIdleTimer();
     idleTimer = setTimeout(() => {
@@ -84,6 +94,7 @@ export function apply(ctx, config = {}) {
       schema: { type: 'string' },
       render: (_args, value) => [{ type: 'text', text: value }],
     },
+    /** 工具实现：修改指定 MCP server 的 enabled，并清除它的自动管理归属。 */
     async execute(args) {
       const serverName = String(args && args.serverName || '');
       if (!serverName) throw new Error('serverName is required');
@@ -91,6 +102,10 @@ export function apply(ctx, config = {}) {
     },
   }), 'mcp-router: set_enabled tool');
 
+  /**
+   * 每轮 agent/pre-step 的核心流程：提取真实用户消息 → 关键词预筛候选 →
+   * 需要时调用模型选择 → 应用自动启停 → 注入手动开启但不匹配的 server 提示。
+   */
   ctx.on('agent/pre-step', async (payload, next) => {
     const decision = await next();
     if (!decision || decision.kind !== 'enter') return decision;
