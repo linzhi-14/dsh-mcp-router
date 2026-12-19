@@ -1,12 +1,13 @@
 {
   "name": "dsh-mcp-router",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "场景化 MCP server 自动开关（按用户消息用 deepseek-flash 选相关 server，自动初始化/生成关键词；闲置轮次/超时自动关闭；手动开启的不自动关闭）",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
     ".": "./index.mjs",
+    "./client": "./client.js",
     "./package.json": "./package.json"
   },
   "keywords": [
@@ -19,6 +20,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
     }
   }
 }
+

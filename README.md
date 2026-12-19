@@ -108,6 +108,12 @@ config:
 - `lib/state.mjs`：auto/manual 状态与路由落盘
 - `cordis.patch.yml` / `package.json` / `README.md`：bundle 声明与说明（源码主要函数均带中文 JSDoc 功能注释）
 
+## 路由模型选择
+
+插件详情页（插件管理页打开本插件）里有一块「路由模型」卡片：下拉框列出 DSH 本地配置中的模型（按 provider 分组，含官方与自定义 provider），保存后写入 `~/.dsh/dsh-mcp-router.json`（`{ "provider": "...", "model": "..." }`），路由判断与关键词生成共用该模型，下次调用立即生效。
+
+模型调用失败时按顺序兜底：所选模型 → 官方 `deepseek-account/deepseek-flash` → `cordis.patch.yml` 配置的默认 → 其他本地模型 → 关键词兜底；发生回退或全部失败时会在对话里注入一条提示，提醒用户到插件页调整模型。
+
 ## 版本
 
-0.4.0
+0.5.0

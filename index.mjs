@@ -8,9 +8,11 @@ import { streamText, parseServerNames } from './lib/llm.mjs';
 import { ensureRoutesFile, readRoutes, keywordGate, serverHint } from './lib/catalog.mjs';
 import { createMcpKeywordSyncer } from './lib/auto-routes.mjs';
 import { reconcileState, applyRouting, setServerEnabled } from './lib/state.mjs';
+import { streamWithFallback, takeFallbackNotice } from './lib/model.mjs';
+import { registerModelRoutes } from './lib/model-http.mjs';
 
 export const name = 'dsh-mcp-router';
-export const inject = ['llm', 'tools'];
+export const inject = ['llm', 'tools', 'webServer'];
 
 /**
  * 插件入口：初始化关键词同步器、闲置计时器与 mcp_router_set_enabled 工具，
@@ -19,6 +21,7 @@ export const inject = ['llm', 'tools'];
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   if (!cfg.enabled) return;
+  try { registerModelRoutes(ctx, 'dsh-mcp-router', cfg); } catch (err) { ctx.logger?.warn?.('dsh-mcp-router: model route failed: ' + (err && err.message || err)); }
   ctx.logger?.info?.('dsh-mcp-router: loaded (provider=' + cfg.provider + ', model=' + cfg.model + ', idleRounds=' + cfg.idleRounds + ', inactivityMs=' + cfg.inactivityMs + ')');
   try { ensureRoutesFile(cfg.routesPath); } catch (err) { ctx.logger?.warn?.('dsh-mcp-router: ensure routes failed: ' + (err && err.message || err)); }
   const keywordSyncer = createMcpKeywordSyncer(ctx, cfg, cfg.routesPath);
@@ -160,14 +163,12 @@ export function apply(ctx, config = {}) {
               '3. 候选列表已按领域关键词预筛；从中最多选 ' + cfg.maxServers + ' 个，拿不准就输出 []，宁缺毋滥。\n' +
               '4. 只输出 JSON 数组，例如 ["minecraft-modding"]；没有就输出 []。不要解释，不要 markdown 代码块。';
             const prompt = '候选 MCP server：\n' + catalog + '\n\n用户消息：\n' + text.slice(0, 2000);
-            const out = await streamText(ctx.llm, {
-              provider: cfg.provider,
-              model: cfg.model,
+            const out = await streamWithFallback(ctx.llm, cfg, 'dsh-mcp-router', {
               system,
               messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
               maxTokens: 120,
               temperature: 0,
-            }, cfg.routerTimeoutMs);
+            }, cfg.routerTimeoutMs, streamText);
             const parsed = parseServerNames(out, candidateNames, cfg.maxServers);
             chosen = parsed === null ? candidates.slice(0, cfg.maxServers) : parsed;
           } catch (err) {
@@ -215,6 +216,10 @@ export function apply(ctx, config = {}) {
       }
     } catch (err) {
       ctx.logger?.warn?.('dsh-mcp-router: pre-step error: ' + (err && err.message || err));
+    }
+    const modelNotice = takeFallbackNotice('dsh-mcp-router');
+    if (modelNotice) {
+      extra.push({ id: randomUUID(), role: 'user', content: [{ type: 'text', text: '<system-reminder>' + modelNotice + '</system-reminder>' }], source: { kind: 'plugin:dsh-mcp-router-model' } });
     }
     if (extra.length === 0) return decision;
     return { ...decision, messages: [...decision.messages, ...extra] };
